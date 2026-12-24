@@ -8,7 +8,11 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
+import android.graphics.Shader;
 import android.os.Bundle;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
@@ -86,6 +90,7 @@ public class ComicWidgetProvider extends AppWidgetProvider {
             views.setViewVisibility(R.id.widget_placeholder, View.VISIBLE);
             views.setTextViewText(R.id.widget_placeholder, context.getString(R.string.widget_setup_hint));
             if (!isSmall) {
+                views.setViewVisibility(R.id.widget_scrim, View.GONE);
                 views.setViewVisibility(R.id.widget_line, View.GONE);
                 views.setImageViewResource(R.id.widget_border, R.drawable.widget_border_light);
             }
@@ -101,6 +106,7 @@ public class ComicWidgetProvider extends AppWidgetProvider {
             views.setViewVisibility(R.id.widget_placeholder, View.VISIBLE);
             views.setTextViewText(R.id.widget_placeholder, "等待同步…");
             if (!isSmall) {
+                views.setViewVisibility(R.id.widget_scrim, View.GONE);
                 views.setViewVisibility(R.id.widget_line, View.GONE);
                 views.setImageViewResource(R.id.widget_border, R.drawable.widget_border_light);
             }
@@ -125,7 +131,6 @@ public class ComicWidgetProvider extends AppWidgetProvider {
 
             if (!isSmall) {
                 boolean isDarkBar = isDarkColor(barColor);
-                views.setInt(R.id.widget_line, "setBackgroundColor", barColor);
                 views.setImageViewResource(
                         R.id.widget_border,
                         isDarkBar ? R.drawable.widget_border_dark : R.drawable.widget_border_light
@@ -133,8 +138,11 @@ public class ComicWidgetProvider extends AppWidgetProvider {
 
                 CharSequence line = buildSingleLine(latest, isDarkBar);
                 if (line.length() == 0) {
+                    views.setViewVisibility(R.id.widget_scrim, View.GONE);
                     views.setViewVisibility(R.id.widget_line, View.GONE);
                 } else {
+                    views.setImageViewBitmap(R.id.widget_scrim, createGradientScrim(barColor));
+                    views.setViewVisibility(R.id.widget_scrim, View.VISIBLE);
                     views.setViewVisibility(R.id.widget_line, View.VISIBLE);
                     views.setTextViewText(R.id.widget_line, line);
                 }
@@ -191,6 +199,30 @@ public class ComicWidgetProvider extends AppWidgetProvider {
             hsv[2] = Math.max(0.14f, Math.min(0.28f, hsv[2] * 0.92f));
         }
         return Color.HSVToColor(hsv);
+    }
+
+    /**
+     * 生成 1x128 的垂直平滑渐变条，从完全透明过渡到采样出的柔和主色，消除硬切分割线。
+     */
+    private static Bitmap createGradientScrim(int baseColor) {
+        int h = 128;
+        Bitmap bmp = Bitmap.createBitmap(1, h, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bmp);
+        int r = Color.red(baseColor);
+        int g = Color.green(baseColor);
+        int b = Color.blue(baseColor);
+        int[] colors = new int[]{
+                Color.argb(0, r, g, b),
+                Color.argb(46, r, g, b),
+                Color.argb(150, r, g, b),
+                Color.argb(232, r, g, b),
+                Color.argb(252, r, g, b)
+        };
+        float[] positions = new float[]{0f, 0.28f, 0.56f, 0.80f, 1f};
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setShader(new LinearGradient(0, 0, 0, h, colors, positions, Shader.TileMode.CLAMP));
+        canvas.drawRect(0, 0, 1, h, paint);
+        return bmp;
     }
 
     private static boolean isDarkColor(int color) {
