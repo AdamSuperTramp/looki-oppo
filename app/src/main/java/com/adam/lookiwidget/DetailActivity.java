@@ -93,15 +93,14 @@ public class DetailActivity extends Activity {
         actions.setOrientation(LinearLayout.HORIZONTAL);
         actions.setPadding(0, dp(12), 0, 0);
 
-        Button btnGallery = makeButton("图库");
-        btnGallery.setOnClickListener(new View.OnClickListener() {
+        Button btnSave = makeButton("存相册");
+        btnSave.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                startActivity(new Intent(DetailActivity.this, MainActivity.class));
-                finish();
+                saveCurrentToAlbum();
             }
         });
-        actions.addView(btnGallery, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        actions.addView(btnSave, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         Button btnShare = makeButton("分享");
         btnShare.setOnClickListener(new View.OnClickListener() {
@@ -187,6 +186,17 @@ public class DetailActivity extends Activity {
         } else {
             descView.setVisibility(View.VISIBLE);
             descView.setText(item.description);
+        }
+    }
+
+    private void saveCurrentToAlbum() {
+        if (items.isEmpty()) return;
+        ComicItem item = items.get(currentIndex);
+        String uri = AlbumSaver.saveLocalItemToAlbum(this, item);
+        if (uri != null) {
+            Toast.makeText(this, "已保存至 " + ComicStore.ALBUM_NAME, Toast.LENGTH_SHORT).show();
+        } else {
+            Toast.makeText(this, "保存失败", Toast.LENGTH_SHORT).show();
         }
     }
 

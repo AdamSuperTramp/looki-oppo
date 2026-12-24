@@ -52,6 +52,25 @@ public class AlbumSaver {
         return uri.toString();
     }
 
+    public static String saveLocalItemToAlbum(Context context, ComicItem item) {
+        File imageFile = new File(item.localPath);
+        LookiApiClient.RemoteComic rc = new LookiApiClient.RemoteComic(
+                item.key,
+                item.journalId,
+                item.mediaIndex,
+                item.mediaTotal,
+                item.type,
+                item.title,
+                item.description,
+                item.date,
+                item.recordedAt,
+                item.createdAt,
+                item.sortTimeMs,
+                ""
+        );
+        return saveToLookiAlbum(context, imageFile, rc);
+    }
+
     private static String buildFileName(LookiApiClient.RemoteComic comic) {
         String datePart = comic.date == null || comic.date.isEmpty() ? "unknown" : comic.date;
         String timePart = "0000";

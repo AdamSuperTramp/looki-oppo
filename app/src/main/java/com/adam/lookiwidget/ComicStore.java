@@ -97,7 +97,7 @@ public class ComicStore {
     }
 
     public boolean isAutoSaveToAlbum() {
-        return prefs.getBoolean(KEY_AUTO_ALBUM, true);
+        return prefs.getBoolean(KEY_AUTO_ALBUM, false);
     }
 
     public void setAutoSaveToAlbum(boolean enabled) {
@@ -189,6 +189,26 @@ public class ComicStore {
             }
         }
         return null;
+    }
+
+    /**
+     * 阅后即焚：索引仅保留最新 1 条，并删除私有缓存目录中的所有其他旧图片。
+     */
+    public synchronized void replaceWithSingle(ComicItem latest) {
+        if (latest == null) return;
+        File keep = new File(latest.localPath);
+        File[] files = getComicDir().listFiles();
+        if (files != null) {
+            for (File f : files) {
+                if (!f.getAbsolutePath().equals(keep.getAbsolutePath())) {
+                    //noinspection ResultOfMethodCallIgnored
+                    f.delete();
+                }
+            }
+        }
+        List<ComicItem> onlyOne = new ArrayList<>();
+        onlyOne.add(latest);
+        saveItems(onlyOne);
     }
 
     public synchronized void upsertItems(List<ComicItem> incoming) {

@@ -3,7 +3,6 @@ package com.adam.lookiwidget;
 import android.content.Context;
 
 import java.io.File;
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
@@ -45,57 +44,70 @@ public class SyncRunner {
                     allowedTypes
             );
 
-            // 按时间正序下载写入，确保相册文件生成顺序自然
+            if (remoteList.isEmpty()) {
+                store.setSyncStatus(now, "暂无新漫画");
+                ComicWidgetProvider.updateAll(context);
+                return new SyncResult(true, 0, "暂无新漫画");
+            }
+
+            // 按时间倒序排列，只取最新 1 张（阅后即焚）
             Collections.sort(remoteList, new Comparator<LookiApiClient.RemoteComic>() {
                 @Override
                 public int compare(LookiApiClient.RemoteComic a, LookiApiClient.RemoteComic b) {
-                    int c = Long.compare(a.sortTimeMs, b.sortTimeMs);
+                    int c = Long.compare(b.sortTimeMs, a.sortTimeMs);
                     if (c != 0) return c;
+                    int j = b.journalId.compareTo(a.journalId);
+                    if (j != 0) return j;
                     return Integer.compare(a.mediaIndex, b.mediaIndex);
                 }
             });
 
-            List<ComicItem> newItems = new ArrayList<>();
-            boolean autoAlbum = store.isAutoSaveToAlbum();
-            for (LookiApiClient.RemoteComic rc : remoteList) {
-                File target = store.getImageFileForKey(rc.key);
-                if (store.isSeen(rc.key) && target.exists()) {
-                    continue;
-                }
-                LookiApiClient.downloadToFile(rc.temporaryUrl, target);
-                String albumUri = null;
-                if (autoAlbum) {
-                    albumUri = AlbumSaver.saveToLookiAlbum(context, target, rc);
-                }
-                store.markSeen(rc.key);
-                newItems.add(new ComicItem(
-                        rc.key,
-                        rc.journalId,
-                        rc.mediaIndex,
-                        rc.mediaTotal,
-                        rc.type,
-                        rc.title,
-                        rc.description,
-                        rc.date,
-                        rc.recordedAt,
-                        rc.createdAt,
-                        rc.sortTimeMs,
-                        target.getAbsolutePath(),
-                        albumUri != null,
-                        albumUri
-                ));
+            // 将更早的条目记入已读 ID，避免以后重复拉取
+            for (int i = 1; i < remoteList.size(); i++) {
+                store.markSeen(remoteList.get(i).key);
             }
 
-            if (!newItems.isEmpty()) {
-                store.upsertItems(newItems);
+            LookiApiClient.RemoteComic newest = remoteList.get(0);
+            File target = store.getImageFileForKey(newest.key);
+            ComicItem current = store.getLatestItem();
+            if (current != null && newest.key.equals(current.key) && target.exists()) {
+                // 顺手清理可能残留的旧缓存文件
+                store.replaceWithSingle(current);
+                store.setSyncStatus(now, "已是最新");
+                ComicWidgetProvider.updateAll(context);
+                return new SyncResult(true, 0, "已是最新");
             }
 
-            String msg = newItems.isEmpty()
-                    ? "已是最新（检查 " + remoteList.size() + " 张）"
-                    : "新增 " + newItems.size() + " 张漫画";
+            LookiApiClient.downloadToFile(newest.temporaryUrl, target);
+            String albumUri = null;
+            if (store.isAutoSaveToAlbum()) {
+                albumUri = AlbumSaver.saveToLookiAlbum(context, target, newest);
+            }
+            store.markSeen(newest.key);
+
+            ComicItem item = new ComicItem(
+                    newest.key,
+                    newest.journalId,
+                    newest.mediaIndex,
+                    newest.mediaTotal,
+                    newest.type,
+                    newest.title,
+                    newest.description,
+                    newest.date,
+                    newest.recordedAt,
+                    newest.createdAt,
+                    newest.sortTimeMs,
+                    target.getAbsolutePath(),
+                    albumUri != null,
+                    albumUri
+            );
+            // 仅保留最新这一张，立刻删掉前一张私有缓存
+            store.replaceWithSingle(item);
+
+            String msg = "已更新最新 1 张";
             store.setSyncStatus(now, msg);
             ComicWidgetProvider.updateAll(context);
-            return new SyncResult(true, newItems.size(), msg);
+            return new SyncResult(true, 1, msg);
         } catch (Exception e) {
             String msg = "同步失败：" + (e.getMessage() == null ? "网络异常" : e.getMessage());
             store.setSyncStatus(now, msg);

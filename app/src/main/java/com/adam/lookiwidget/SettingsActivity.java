@@ -67,8 +67,8 @@ public class SettingsActivity extends Activity {
         layout.addView(cbComic);
         layout.addView(cbPlog);
 
-        layout.addView(label("相册"));
-        cbAutoAlbum = checkbox("自动存入独立相册：Pictures/" + ComicStore.ALBUM_NAME, store.isAutoSaveToAlbum());
+        layout.addView(label("相册（阅后即焚模式默认关闭）"));
+        cbAutoAlbum = checkbox("同时自动存入相册：Pictures/" + ComicStore.ALBUM_NAME, store.isAutoSaveToAlbum());
         layout.addView(cbAutoAlbum);
 
         LinearLayout btnRow = new LinearLayout(this);
