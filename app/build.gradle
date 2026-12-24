@@ -1,0 +1,31 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.adam.lookiwidget'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.adam.lookiwidget'
+        minSdk 31
+        targetSdk 34
+        versionCode 1
+        versionName '1.0.0'
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    // 零外部依赖：完全使用 Android 12+ 原生 SDK API（JobScheduler, MediaStore, AppWidgetProvider）
+}

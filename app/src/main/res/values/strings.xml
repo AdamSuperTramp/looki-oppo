@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Looki 漫画</string>
+    <string name="widget_label">Looki 最新漫画</string>
+    <string name="widget_description">自动同步最新 Looki 漫画并展示在桌面</string>
+    <string name="widget_setup_hint">点击配置 Looki</string>
+</resources>
