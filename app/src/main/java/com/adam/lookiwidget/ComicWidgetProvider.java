@@ -110,8 +110,7 @@ public class ComicWidgetProvider extends AppWidgetProvider {
         } else {
             Bitmap raw = decodeSampledBitmap(new File(latest.localPath), MAX_WIDGET_BITMAP_PX);
             if (raw != null) {
-                Bitmap display = isSmall ? raw : roundCorners(raw, Math.round(Math.min(raw.getWidth(), raw.getHeight()) * 0.042f));
-                views.setImageViewBitmap(R.id.widget_image, display);
+                views.setImageViewBitmap(R.id.widget_image, raw);
                 views.setViewVisibility(R.id.widget_placeholder, View.GONE);
             } else {
                 views.setViewVisibility(R.id.widget_placeholder, View.VISIBLE);
