@@ -17,8 +17,7 @@
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
-            android:background="#1C1C1E"
-            android:scaleType="fitCenter"
+            android:scaleType="centerCrop"
             android:contentDescription="@string/widget_label" />
 
         <LinearLayout
@@ -26,32 +25,32 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:background="#1C1C1E"
+            android:background="#FAF9F6"
             android:paddingStart="14dp"
             android:paddingEnd="14dp"
-            android:paddingTop="8dp"
-            android:paddingBottom="10dp"
+            android:paddingTop="10dp"
+            android:paddingBottom="12dp"
             android:visibility="gone">
-
-            <TextView
-                android:id="@+id/widget_meta"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:maxLines="1"
-                android:ellipsize="end"
-                android:textColor="#9A9AA0"
-                android:textSize="11sp" />
 
             <TextView
                 android:id="@+id/widget_desc"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:maxLines="4"
+                android:maxLines="2"
                 android:ellipsize="end"
                 android:lineSpacingExtra="2dp"
-                android:textColor="#F2F2F7"
-                android:textSize="12sp" />
+                android:textColor="#1C1C1E"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/widget_meta"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:textColor="#8E8E93"
+                android:textSize="10.5sp" />
         </LinearLayout>
     </LinearLayout>
 
@@ -63,7 +62,7 @@
         android:padding="12dp"
         android:gravity="center"
         android:text="@string/widget_setup_hint"
-        android:textColor="#CCFFFFFF"
+        android:textColor="#8E8E93"
         android:textSize="13sp"
         android:visibility="visible" />
 </FrameLayout>
