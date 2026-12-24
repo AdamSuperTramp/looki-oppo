@@ -60,10 +60,9 @@ public class ComicWidgetProvider extends AppWidgetProvider {
     private static void updateWidget(Context context, AppWidgetManager manager, int widgetId) {
         ComicStore store = new ComicStore(context);
         Bundle options = manager.getAppWidgetOptions(widgetId);
-        int minWidth = options == null ? 240 : options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 240);
         int minHeight = options == null ? 240 : options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 240);
-        // 较小的卡片（如 2x2）使用纯图模式，零文字干扰
-        boolean isSmall = minWidth < 200 || minHeight < 160;
+        // 只有高度很矮（如 2x2 小方卡）时才使用纯图模式；2x4、4x4 等均展示「上图 + 下文」
+        boolean isSmall = minHeight < 180;
 
         RemoteViews views = new RemoteViews(
                 context.getPackageName(),
@@ -76,8 +75,7 @@ public class ComicWidgetProvider extends AppWidgetProvider {
             views.setViewVisibility(R.id.widget_placeholder, View.VISIBLE);
             views.setTextViewText(R.id.widget_placeholder, context.getString(R.string.widget_setup_hint));
             if (!isSmall) {
-                views.setViewVisibility(R.id.widget_scrim, View.GONE);
-                views.setViewVisibility(R.id.widget_title, View.GONE);
+                views.setViewVisibility(R.id.widget_text_area, View.GONE);
             }
             Intent intent = new Intent(context, SettingsActivity.class);
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
@@ -91,8 +89,7 @@ public class ComicWidgetProvider extends AppWidgetProvider {
             views.setViewVisibility(R.id.widget_placeholder, View.VISIBLE);
             views.setTextViewText(R.id.widget_placeholder, "等待同步…");
             if (!isSmall) {
-                views.setViewVisibility(R.id.widget_scrim, View.GONE);
-                views.setViewVisibility(R.id.widget_title, View.GONE);
+                views.setViewVisibility(R.id.widget_text_area, View.GONE);
             }
             Intent intent = new Intent(context, MainActivity.class);
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
@@ -112,14 +109,31 @@ public class ComicWidgetProvider extends AppWidgetProvider {
             }
 
             if (!isSmall) {
-                String title = latest.title == null ? "" : latest.title.trim();
-                if (!title.isEmpty()) {
-                    views.setTextViewText(R.id.widget_title, title);
-                    views.setViewVisibility(R.id.widget_title, View.VISIBLE);
-                    views.setViewVisibility(R.id.widget_scrim, View.VISIBLE);
+                String timeText = formatDisplayTime(latest);
+                String titleText = latest.title == null ? "" : latest.title.trim();
+                String descText = latest.description == null ? "" : latest.description.trim();
+
+                String meta = timeText;
+                if (!titleText.isEmpty()) {
+                    meta = meta.isEmpty() ? titleText : (meta + " · " + titleText);
+                }
+
+                if (meta.isEmpty() && descText.isEmpty()) {
+                    views.setViewVisibility(R.id.widget_text_area, View.GONE);
                 } else {
-                    views.setViewVisibility(R.id.widget_title, View.GONE);
-                    views.setViewVisibility(R.id.widget_scrim, View.GONE);
+                    views.setViewVisibility(R.id.widget_text_area, View.VISIBLE);
+                    if (meta.isEmpty()) {
+                        views.setViewVisibility(R.id.widget_meta, View.GONE);
+                    } else {
+                        views.setViewVisibility(R.id.widget_meta, View.VISIBLE);
+                        views.setTextViewText(R.id.widget_meta, meta);
+                    }
+                    if (descText.isEmpty()) {
+                        views.setViewVisibility(R.id.widget_desc, View.GONE);
+                    } else {
+                        views.setViewVisibility(R.id.widget_desc, View.VISIBLE);
+                        views.setTextViewText(R.id.widget_desc, descText);
+                    }
                 }
             }
 
@@ -134,6 +148,25 @@ public class ComicWidgetProvider extends AppWidgetProvider {
         }
 
         manager.updateAppWidget(widgetId, views);
+    }
+
+    private static String formatDisplayTime(ComicItem item) {
+        // 优先用 recordedAt（更接近实际发生时间），没有再回退 createdAt / date
+        String iso = (item.recordedAt != null && !item.recordedAt.isEmpty())
+                ? item.recordedAt
+                : item.createdAt;
+        if (iso != null && iso.length() >= 16) {
+            int t = iso.indexOf('T');
+            if (t >= 10 && iso.length() >= t + 6) {
+                String md = iso.substring(5, 10);
+                String hm = iso.substring(t + 1, t + 6);
+                return md + " " + hm;
+            }
+        }
+        if (item.date != null && item.date.length() >= 10) {
+            return item.date.substring(5, 10);
+        }
+        return item.date == null ? "" : item.date;
     }
 
     private static Bitmap decodeSampledBitmap(File file, int maxSize) {
