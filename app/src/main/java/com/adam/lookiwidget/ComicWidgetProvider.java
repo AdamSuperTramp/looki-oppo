@@ -325,25 +325,24 @@ public class ComicWidgetProvider extends AppWidgetProvider {
         boolean isFresh = item.sortTimeMs > 0 && (now - item.sortTimeMs) >= 0 && (now - item.sortTimeMs) <= FRESH_WINDOW_MS;
 
         int dotColor = isDarkBar ? Color.parseColor("#FBBF24") : Color.parseColor("#D97706");
-        int timeColor = isDarkBar ? Color.parseColor("#A8FFFFFF") : Color.parseColor("#71717A");
-        int bodyColor = isDarkBar ? Color.parseColor("#F2FFFFFF") : Color.parseColor("#1C1C1E");
+        int timeColor = isDarkBar ? Color.parseColor("#D8FFFFFF") : Color.parseColor("#3F3F46");
+        int bodyColor = isDarkBar ? Color.parseColor("#F5FFFFFF") : Color.parseColor("#18181B");
 
         SpannableStringBuilder sb = new SpannableStringBuilder();
         if (isFresh) {
             int start = sb.length();
             sb.append("• ");
             int end = sb.length();
-            sb.setSpan(new AbsoluteSizeSpan(12, true), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            sb.setSpan(new AbsoluteSizeSpan(13, true), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             sb.setSpan(new ForegroundColorSpan(dotColor), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
         if (!timeText.isEmpty()) {
             int start = sb.length();
             sb.append(timeText);
             int end = sb.length();
-            // 按用户要求：时间文字稍微加大一点点（11.5sp -> int 12 偏大，用 float? AbsoluteSizeSpan 只接受 int dp/sp，故用 11.5 的近似：时间 11sp，配文 13sp 层次依然分明；或者通过 px 精确控制）
-            sb.setSpan(new AbsoluteSizeSpan(11, true), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            sb.setSpan(new AbsoluteSizeSpan(13, true), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             sb.setSpan(new ForegroundColorSpan(timeColor), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            sb.setSpan(new TypefaceSpan("sans-serif"), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            sb.setSpan(new TypefaceSpan("sans-serif-medium"), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
         if (!body.isEmpty()) {
             if (sb.length() > 0) sb.append("  ");
