@@ -1,6 +1,6 @@
-# Looki-13T
+# looki-oppo
 
-极简的 Android 桌面漫画卡片 App，为一加 13T（ColorOS / Android 17）设计。零第三方依赖、直连 Looki API、无常驻后台。
+极简的 Android 桌面漫画卡片 App，为一加 / OPPO（ColorOS / Android）设计。零第三方依赖、直连 Looki API、无常驻后台。
 
 ## 核心能力
 
