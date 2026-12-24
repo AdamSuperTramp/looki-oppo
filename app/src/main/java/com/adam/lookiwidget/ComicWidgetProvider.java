@@ -325,7 +325,7 @@ public class ComicWidgetProvider extends AppWidgetProvider {
         boolean isFresh = item.sortTimeMs > 0 && (now - item.sortTimeMs) >= 0 && (now - item.sortTimeMs) <= FRESH_WINDOW_MS;
 
         int dotColor = isDarkBar ? Color.parseColor("#FBBF24") : Color.parseColor("#D97706");
-        int timeColor = isDarkBar ? Color.parseColor("#D8FFFFFF") : Color.parseColor("#3F3F46");
+        int timeColor = isDarkBar ? Color.parseColor("#FCD34D") : Color.parseColor("#B45309");
         int bodyColor = isDarkBar ? Color.parseColor("#F5FFFFFF") : Color.parseColor("#18181B");
 
         SpannableStringBuilder sb = new SpannableStringBuilder();
