@@ -121,9 +121,10 @@ public class ComicWidgetProvider extends AppWidgetProvider {
             Bitmap raw = decodeSampledBitmap(new File(latest.localPath), MAX_WIDGET_BITMAP_PX);
             int barColor = Color.parseColor("#FAF9F6");
             if (raw != null) {
-                views.setImageViewBitmap(R.id.widget_image, raw);
+                Bitmap trimmed = trimOuterBorder(raw);
+                views.setImageViewBitmap(R.id.widget_image, trimmed);
                 views.setViewVisibility(R.id.widget_placeholder, View.GONE);
-                barColor = extractAdaptiveBarColor(raw);
+                barColor = extractAdaptiveBarColor(trimmed);
             } else {
                 views.setViewVisibility(R.id.widget_placeholder, View.VISIBLE);
                 views.setTextViewText(R.id.widget_placeholder, "点击查看");
@@ -159,6 +160,90 @@ public class ComicWidgetProvider extends AppWidgetProvider {
         }
 
         manager.updateAppWidget(widgetId, views);
+    }
+
+    /**
+     * 自动识别并裁掉漫画原图四周自带的近纯白/浅单色画框边（每边最多裁 8%），
+     * 避免桌面卡片边缘出现白条；原图文件本身不做修改。
+     */
+    private static Bitmap trimOuterBorder(Bitmap src) {
+        int w = src.getWidth();
+        int h = src.getHeight();
+        if (w < 64 || h < 64) return src;
+        int maxTrimX = Math.max(1, (int) (w * 0.08f));
+        int maxTrimY = Math.max(1, (int) (h * 0.08f));
+
+        int top = 0;
+        while (top < maxTrimY && isLightSolidRow(src, top, w)) top++;
+        if (top >= 4 && top + 2 < maxTrimY) top += 2;
+
+        int bottom = h - 1;
+        while (h - 1 - bottom < maxTrimY && isLightSolidRow(src, bottom, w)) bottom--;
+        if (h - 1 - bottom >= 4 && h - 1 - (bottom - 2) < maxTrimY) bottom -= 2;
+
+        int left = 0;
+        while (left < maxTrimX && isLightSolidCol(src, left, h)) left++;
+        if (left >= 4 && left + 2 < maxTrimX) left += 2;
+
+        int right = w - 1;
+        while (w - 1 - right < maxTrimX && isLightSolidCol(src, right, h)) right--;
+        if (w - 1 - right >= 4 && w - 1 - (right - 2) < maxTrimX) right -= 2;
+
+        if (top == 0 && left == 0 && right == w - 1 && bottom == h - 1) return src;
+        int nw = right - left + 1;
+        int nh = bottom - top + 1;
+        if (nw < w / 2 || nh < h / 2) return src;
+        return Bitmap.createBitmap(src, left, top, nw, nh);
+    }
+
+    private static boolean isLightSolidRow(Bitmap bmp, int y, int w) {
+        int samples = 48;
+        int step = Math.max(1, w / samples);
+        long rSum = 0, gSum = 0, bSum = 0, n = 0;
+        for (int x = 0; x < w; x += step) {
+            int c = bmp.getPixel(x, y);
+            rSum += Color.red(c);
+            gSum += Color.green(c);
+            bSum += Color.blue(c);
+            n++;
+        }
+        if (n == 0) return false;
+        int rAvg = (int) (rSum / n), gAvg = (int) (gSum / n), bAvg = (int) (bSum / n);
+        double lum = 0.299 * rAvg + 0.587 * gAvg + 0.114 * bAvg;
+        if (lum < 222) return false;
+        long diffSum = 0;
+        for (int x = 0; x < w; x += step) {
+            int c = bmp.getPixel(x, y);
+            int d = Math.max(Math.abs(Color.red(c) - rAvg),
+                    Math.max(Math.abs(Color.green(c) - gAvg), Math.abs(Color.blue(c) - bAvg)));
+            diffSum += d;
+        }
+        return (diffSum / (double) n) <= 14.0;
+    }
+
+    private static boolean isLightSolidCol(Bitmap bmp, int x, int h) {
+        int samples = 48;
+        int step = Math.max(1, h / samples);
+        long rSum = 0, gSum = 0, bSum = 0, n = 0;
+        for (int y = 0; y < h; y += step) {
+            int c = bmp.getPixel(x, y);
+            rSum += Color.red(c);
+            gSum += Color.green(c);
+            bSum += Color.blue(c);
+            n++;
+        }
+        if (n == 0) return false;
+        int rAvg = (int) (rSum / n), gAvg = (int) (gSum / n), bAvg = (int) (bSum / n);
+        double lum = 0.299 * rAvg + 0.587 * gAvg + 0.114 * bAvg;
+        if (lum < 222) return false;
+        long diffSum = 0;
+        for (int y = 0; y < h; y += step) {
+            int c = bmp.getPixel(x, y);
+            int d = Math.max(Math.abs(Color.red(c) - rAvg),
+                    Math.max(Math.abs(Color.green(c) - gAvg), Math.abs(Color.blue(c) - bAvg)));
+            diffSum += d;
+        }
+        return (diffSum / (double) n) <= 14.0;
     }
 
     /**
