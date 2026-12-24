@@ -8,24 +8,26 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
-import android.graphics.BitmapShader;
-import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.Paint;
-import android.graphics.RectF;
-import android.graphics.Shader;
 import android.os.Bundle;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.style.AbsoluteSizeSpan;
 import android.text.style.ForegroundColorSpan;
+import android.text.style.TypefaceSpan;
 import android.view.View;
 import android.widget.RemoteViews;
 
 import java.io.File;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 
 public class ComicWidgetProvider extends AppWidgetProvider {
     private static final int MAX_WIDGET_BITMAP_PX = 960;
+    private static final long FRESH_WINDOW_MS = 60L * 60L * 1000L; // 1 小时内视为“刚出炉”
 
     @Override
     public void onEnabled(Context context) {
@@ -85,6 +87,7 @@ public class ComicWidgetProvider extends AppWidgetProvider {
             views.setTextViewText(R.id.widget_placeholder, context.getString(R.string.widget_setup_hint));
             if (!isSmall) {
                 views.setViewVisibility(R.id.widget_line, View.GONE);
+                views.setImageViewResource(R.id.widget_border, R.drawable.widget_border_light);
             }
             Intent intent = new Intent(context, SettingsActivity.class);
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
@@ -99,6 +102,7 @@ public class ComicWidgetProvider extends AppWidgetProvider {
             views.setTextViewText(R.id.widget_placeholder, "等待同步…");
             if (!isSmall) {
                 views.setViewVisibility(R.id.widget_line, View.GONE);
+                views.setImageViewResource(R.id.widget_border, R.drawable.widget_border_light);
             }
             Intent intent = new Intent(context, MainActivity.class);
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
@@ -109,16 +113,25 @@ public class ComicWidgetProvider extends AppWidgetProvider {
             views.setOnClickPendingIntent(R.id.widget_root, pi);
         } else {
             Bitmap raw = decodeSampledBitmap(new File(latest.localPath), MAX_WIDGET_BITMAP_PX);
+            int barColor = Color.parseColor("#FAF9F6");
             if (raw != null) {
                 views.setImageViewBitmap(R.id.widget_image, raw);
                 views.setViewVisibility(R.id.widget_placeholder, View.GONE);
+                barColor = extractAdaptiveBarColor(raw);
             } else {
                 views.setViewVisibility(R.id.widget_placeholder, View.VISIBLE);
                 views.setTextViewText(R.id.widget_placeholder, "点击查看");
             }
 
             if (!isSmall) {
-                CharSequence line = buildSingleLine(latest);
+                boolean isDarkBar = isDarkColor(barColor);
+                views.setInt(R.id.widget_line, "setBackgroundColor", barColor);
+                views.setImageViewResource(
+                        R.id.widget_border,
+                        isDarkBar ? R.drawable.widget_border_dark : R.drawable.widget_border_light
+                );
+
+                CharSequence line = buildSingleLine(latest, isDarkBar);
                 if (line.length() == 0) {
                     views.setViewVisibility(R.id.widget_line, View.GONE);
                 } else {
@@ -140,56 +153,122 @@ public class ComicWidgetProvider extends AppWidgetProvider {
         manager.updateAppWidget(widgetId, views);
     }
 
-    private static CharSequence buildSingleLine(ComicItem item) {
-        String timeText = formatDisplayTime(item);
+    /**
+     * 采样图片最底部约 12% 的平均主色调，并适度降低饱和度作为底栏背景，
+     * 既与画面自然融合，又保证文字可读性。
+     */
+    private static int extractAdaptiveBarColor(Bitmap bmp) {
+        int w = bmp.getWidth();
+        int h = bmp.getHeight();
+        if (w <= 0 || h <= 0) return Color.parseColor("#FAF9F6");
+        int startY = Math.max(0, (int) (h * 0.88f));
+        int stepX = Math.max(1, w / 24);
+        int stepY = Math.max(1, (h - startY) / 8);
+        long rSum = 0, gSum = 0, bSum = 0, count = 0;
+        for (int y = startY; y < h; y += stepY) {
+            for (int x = 0; x < w; x += stepX) {
+                int c = bmp.getPixel(x, y);
+                rSum += Color.red(c);
+                gSum += Color.green(c);
+                bSum += Color.blue(c);
+                count++;
+            }
+        }
+        if (count == 0) return Color.parseColor("#FAF9F6");
+        int r = (int) (rSum / count);
+        int g = (int) (gSum / count);
+        int b = (int) (bSum / count);
+
+        float[] hsv = new float[3];
+        Color.RGBToHSV(r, g, b, hsv);
+        // 降饱和让底栏更柔和克制
+        hsv[1] = Math.min(hsv[1], 0.22f);
+        if (hsv[2] >= 0.55f) {
+            // 偏亮画面：略微提亮到柔和莫兰迪浅底
+            hsv[2] = Math.min(0.97f, Math.max(0.88f, hsv[2] * 1.03f));
+        } else {
+            // 偏暗画面：收束到温润深炭底
+            hsv[2] = Math.max(0.14f, Math.min(0.28f, hsv[2] * 0.92f));
+        }
+        return Color.HSVToColor(hsv);
+    }
+
+    private static boolean isDarkColor(int color) {
+        double lum = (0.299 * Color.red(color) + 0.587 * Color.green(color) + 0.114 * Color.blue(color)) / 255.0;
+        return lum < 0.55;
+    }
+
+    private static CharSequence buildSingleLine(ComicItem item, boolean isDarkBar) {
+        String timeText = formatSmartTime(item);
         String body = (item.description != null && !item.description.trim().isEmpty())
                 ? item.description.trim()
                 : (item.title == null ? "" : item.title.trim());
 
+        long now = System.currentTimeMillis();
+        boolean isFresh = item.sortTimeMs > 0 && (now - item.sortTimeMs) >= 0 && (now - item.sortTimeMs) <= FRESH_WINDOW_MS;
+
+        int dotColor = isDarkBar ? Color.parseColor("#FBBF24") : Color.parseColor("#D97706");
+        int timeColor = isDarkBar ? Color.parseColor("#A8FFFFFF") : Color.parseColor("#71717A");
+        int bodyColor = isDarkBar ? Color.parseColor("#F2FFFFFF") : Color.parseColor("#1C1C1E");
+
         SpannableStringBuilder sb = new SpannableStringBuilder();
+        if (isFresh) {
+            int start = sb.length();
+            sb.append("• ");
+            int end = sb.length();
+            sb.setSpan(new AbsoluteSizeSpan(12, true), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            sb.setSpan(new ForegroundColorSpan(dotColor), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
         if (!timeText.isEmpty()) {
             int start = sb.length();
             sb.append(timeText);
             int end = sb.length();
-            sb.setSpan(new AbsoluteSizeSpan(10, true), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            sb.setSpan(new ForegroundColorSpan(Color.parseColor("#8E8E93")), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            // 按用户要求：时间文字稍微加大一点点（11.5sp -> int 12 偏大，用 float? AbsoluteSizeSpan 只接受 int dp/sp，故用 11.5 的近似：时间 11sp，配文 13sp 层次依然分明；或者通过 px 精确控制）
+            sb.setSpan(new AbsoluteSizeSpan(11, true), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            sb.setSpan(new ForegroundColorSpan(timeColor), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            sb.setSpan(new TypefaceSpan("sans-serif"), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
         if (!body.isEmpty()) {
             if (sb.length() > 0) sb.append("  ");
             int start = sb.length();
             sb.append(body);
             int end = sb.length();
-            sb.setSpan(new AbsoluteSizeSpan(12, true), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            sb.setSpan(new ForegroundColorSpan(Color.parseColor("#1C1C1E")), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            sb.setSpan(new AbsoluteSizeSpan(13, true), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            sb.setSpan(new ForegroundColorSpan(bodyColor), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            sb.setSpan(new TypefaceSpan("sans-serif-medium"), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
         return sb;
     }
 
-    private static String formatDisplayTime(ComicItem item) {
+    private static String formatSmartTime(ComicItem item) {
         String iso = (item.recordedAt != null && !item.recordedAt.isEmpty())
                 ? item.recordedAt
                 : item.createdAt;
-        if (iso != null && iso.length() >= 16) {
-            int t = iso.indexOf('T');
-            if (t >= 10 && iso.length() >= t + 6) {
-                return iso.substring(5, 10) + " " + iso.substring(t + 1, t + 6);
+        if (iso != null && !iso.isEmpty()) {
+            try {
+                ZoneId zone = ZoneId.systemDefault();
+                Instant instant = OffsetDateTime.parse(iso).toInstant();
+                LocalDate itemDate = instant.atZone(zone).toLocalDate();
+                LocalDate today = LocalDate.now(zone);
+                String hm = instant.atZone(zone).format(DateTimeFormatter.ofPattern("HH:mm"));
+                if (itemDate.equals(today)) {
+                    return hm;
+                } else if (itemDate.equals(today.minusDays(1))) {
+                    return "昨天 " + hm;
+                } else {
+                    return itemDate.format(DateTimeFormatter.ofPattern("M/d"));
+                }
+            } catch (Exception ignored) {
             }
         }
         if (item.date != null && item.date.length() >= 10) {
-            return item.date.substring(5, 10);
+            try {
+                LocalDate itemDate = LocalDate.parse(item.date.substring(0, 10));
+                return itemDate.format(DateTimeFormatter.ofPattern("M/d"));
+            } catch (Exception ignored) {
+            }
         }
         return item.date == null ? "" : item.date;
-    }
-
-    private static Bitmap roundCorners(Bitmap src, float radiusPx) {
-        int w = src.getWidth();
-        int h = src.getHeight();
-        Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-        Canvas canvas = new Canvas(out);
-        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        paint.setShader(new BitmapShader(src, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
-        canvas.drawRoundRect(new RectF(0, 0, w, h), radiusPx, radiusPx, paint);
-        return out;
     }
 
     private static Bitmap decodeSampledBitmap(File file, int maxSize) {
